@@ -102,7 +102,10 @@ const limiter = rateLimit({
   keyGenerator,
   skip: (req) => req.skipGeneralLimit || rateSkip(req)
 });
-app.use(limiter);
+// Disable only the general limiter for explicitly opted-in lab tests.
+if (!(process.env.NODE_ENV === 'test' && process.env.LAB_RATE_LIMIT === 'off')) {
+  app.use(limiter);
+}
 
 // Genel limit oturumlu kullanıcıları saymıyor (mail kuyruğu 3 sn'de bir
 // yokluyor), bu yüzden login ayrıca, muafiyetsiz sınırlanır. Şifre değiştirme
