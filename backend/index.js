@@ -62,6 +62,32 @@ app.use((req, res, next) => {
   next();
 });
 
+// Lab-only process metrics. Scrapes never consume the request rate limit.
+if (process.env.NODE_ENV === 'test') {
+  const { default: client } = await import('prom-client');
+  const registry = new client.Registry();
+  client.collectDefaultMetrics({ register: registry });
+
+  const requests = new client.Counter({
+    name: 'lab_http_requests_total',
+    help: 'Completed HTTP responses from the lab backend',
+    labelNames: ['method', 'status'],
+    registers: [registry],
+  });
+
+  app.get('/metrics', async (req, res) => {
+    res.set('Content-Type', registry.contentType);
+    res.end(await registry.metrics());
+  });
+
+  app.use((req, res, next) => {
+    res.once('finish', () => {
+      requests.inc({ method: req.method, status: String(res.statusCode) });
+    });
+    next();
+  });
+}
+
 // Rate limiting middleware
 // Limitler Cloudflare arkasındaki gerçek ziyaretçi adresine göre sayılır
 // (helpers/clientIp.js); IPv6 adresleri kütüphanenin varsayılanı gibi /56 ağına göre.
